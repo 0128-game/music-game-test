@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>シンプル音ゲー</title>
+    <style>
+        body {
+            background-color: #222;
+            color: white;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+        #game-container {
+            position: relative;
+            width: 400px;
+            height: 600px;
+            background-color: #111;
+            border: 4px solid #555;
+            overflow: hidden;
+        }
+        .lane {
+            position: absolute;
+            top: 0;
+            width: 100px;
+            height: 100%;
+            border-right: 1px dashed #333;
+            box-sizing: border-box;
+        }
+        .lane:last-child {
+            border-right: none;
+        }
+        /* 判定ライン */
+        #judge-line {
+            position: absolute;
+            bottom: 80px;
+            width: 100%;
+            height: 10px;
+            background-color: rgba(255, 255, 255, 0.5);
+        }
+        /* キーのガイド */
+        .key-guide {
+            position: absolute;
+            bottom: 20px;
+            width: 100px;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #888;
+        }
+        /* ノーツ */
+        .note {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background-color: #ff4757;
+            border-radius: 50%;
+            left: 20px; /* 各レーン内での中央寄せ */
+            transform: translateY(-60px);
+        }
+        /* スコア表示 */
+        #score-board {
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        #combo-display {
+            position: absolute;
+            top: 40%;
+            width: 100%;
+            text-align: center;
+            font-size: 32px;
+            font-weight: bold;
+            color: #ffd32a;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="score-board">SCORE: <span id="score">0</span></div>
+    
+    <div id="game-container">
+        <div class="lane" style="left: 0px;"><div class="key-guide">A</div></div>
+        <div class="lane" style="left: 100px;"><div class="key-guide">S</div></div>
+        <div class="lane" style="left: 200px;"><div class="key-guide">D</div></div>
+        <div class="lane" style="left: 300px;"><div class="key-guide">F</div></div>
+        
+        <div id="judge-line"></div>
+        <div id="combo-display"></div>
+    </div>
+
+<script>
+    const container = document.getElementById('game-container');
+    const scoreDisplay = document.getElementById('score');
+    const comboDisplay = document.getElementById('combo-display');
+    
+    const keys = ['a', 's', 'd', 'f'];
+    let score = 0;
+    let combo = 0;
+    let notes = [];
+    
+    // ゲームの設定
+    const noteSpeed = 5;       // ノーツが落ちる速度
+    const judgeY = 520;        // 判定ラインのY座標 (600px - 80px)
+    const timingWindow = 30;   // 判定の寛容度（ピクセル単位）
+
+    // 定期的にノーツを生成
+    setInterval(() => {
+        createNote();
+    }, 600); // 0.6秒ごとにランダムなレーンに生成
+
+    function createNote() {
+        const laneIndex = Math.floor(Math.random() * 4);
+        const noteEl = document.createElement('div');
+        noteEl.classList.add('note');
+        
+        // レーンごとに配置
+        noteEl.style.left = (laneIndex * 100 + 20) + 'px'; 
+        container.appendChild(noteEl);
+        
+        notes.push({
+            element: noteEl,
+            lane: laneIndex,
+            y: -60
+        });
+    }
+
+    // ゲームループ（ノーツの移動と描画）
+    function update() {
+        for (let i = notes.length - 1; i >= 0; i--) {
+            let note = notes[i];
+            note.y += noteSpeed;
+            note.element.style.transform = `translateY(${note.y}px)`;
+            
+            // 画面外（見逃し）の処理
+            if (note.y > 600) {
+                note.element.remove();
+                notes.splice(i, 1);
+                combo = 0; // コンボリセット
+                comboDisplay.textContent = "";
+            }
+        }
+        requestAnimationFrame(update);
+    }
+    requestAnimationFrame(update);
+
+    // キーボード入力の判定
+    window.addEventListener('keydown', (e) => {
+        const keyIndex = keys.indexOf(e.key.toLowerCase());
+        if (keyIndex === -1) return; // A, S, D, F 以外は無視
+        
+        // 押されたレーンにある一番下のノーツを探す
+        let hitNoteIndex = -1;
+        for (let i = 0; i < notes.length; i++) {
+            if (notes[i].lane === keyIndex) {
+                hitNoteIndex = i;
+                break; // 最初に見つかった（一番下にある）ノーツ
+            }
+        }
+        
+        if (hitNoteIndex !== -1) {
+            const note = notes[hitNoteIndex];
+            // 判定ライン（中心）とノーツの中心の距離を計算
+            const distance = Math.abs(note.y - (judgeY - 30)); 
+            
+            if (distance < timingWindow) {
+                // ヒット成功！
+                score += 100 + (combo * 10); // コンボボーナス
+                combo++;
+                scoreDisplay.textContent = score;
+                comboDisplay.textContent = combo + " COMBO!";
+                
+                // ノーツを削除
+                note.element.remove();
+                notes.splice(hitNoteIndex, 1);
+            }
+        }
+    });
+</script>
+</body>
+</html>
